@@ -1,0 +1,290 @@
+<?php
+session_start();
+
+// Check if the user is logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php"); // Redirect to login page if not logged in
+    exit();
+}
+
+// Establish database connection
+$servername = "localhost";
+$username = "root";
+$password = "";
+$dbname = "alumni_management";
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+// Check connection
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+// Fetch featured alumni details
+$sql = "SELECT full_name, title, description, alumni_picture_path FROM featured_alumni WHERE status='posted'";
+$result = $conn->query($sql);
+
+$alumni_data = [];
+if ($result->num_rows > 0) {
+    while($row = $result->fetch_assoc()) {
+        // Adjust the image path
+        $row['alumni_picture_path'] = str_replace('../../../uploads', '../uploads', $row['alumni_picture_path']);
+        $alumni_data[] = $row;
+    }
+}
+
+// Fetch user data from users table
+$user_id = $_SESSION['user_id'];
+$stmt_users = $conn->prepare("SELECT * FROM users WHERE id=?");
+$stmt_users->bind_param("i", $user_id);
+$stmt_users->execute();
+$result_users = $stmt_users->get_result();
+
+if ($result_users->num_rows > 0) {
+    $user = $result_users->fetch_assoc();
+
+    // Fetch work experiences from work_experiences table
+    $stmt_work = $conn->prepare("SELECT * FROM work_experiences WHERE user_id=?");
+    $stmt_work->bind_param("i", $user_id);
+    $stmt_work->execute();
+    $result_work = $stmt_work->get_result();
+
+    // Fetch all work experiences into an array
+    $work_experiences = [];
+    while ($row = $result_work->fetch_assoc()) {
+        $work_experiences[] = $row;
+    }
+
+} else {
+    // Handle case where user is not found
+    echo "User not found.";
+    exit();
+}
+
+$stmt_users->close();
+$stmt_work->close();
+$conn->close();
+?>
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>CvSU Imus Alumni</title>
+    <link rel="shortcut icon" type="image/png" href="img/cvsu.png" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="" name="keywords">
+    <meta content="" name="description">
+
+    <!-- Favicon -->
+    <link href="img/favicon.ico" rel="icon">
+
+    <!-- Google Web Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet"> 
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Poppins:400,100,300,500"> 
+
+    <!-- Icon Font Stylesheet -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
+
+    <!-- Libraries Stylesheet -->
+    <link href="lib/animate/animate.min.css" rel="stylesheet">
+    <link href="lib/owlcarousel/assets/owl.carousel.min.css" rel="stylesheet">
+    <link href="lib/lightbox/css/lightbox.min.css" rel="stylesheet">
+
+    <!-- Customized Bootstrap Stylesheet -->
+    <link href="css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Template Stylesheet -->
+    <link href="css/style.css" rel="stylesheet">
+
+    <style>
+        .alumni-dir:hover {
+            background-image: url(img/cvsu2.jpg);
+        }
+
+        .myprofile {
+            color: black;
+            text-align: left;
+            padding-left: 6vw;
+
+        }
+        
+    </style>
+</head>
+
+<body style="background-color: #F6F6F6;">
+<style>
+    .dropdown:hover .dropdown-menu {
+        display: block;
+        margin-top: 0;
+        border: none;
+        background-color: #529f56;
+    }
+    .dropdown-item:hover {
+        background-color: green;
+    }
+</style>
+<!-- Navbar Start -->
+<nav class="navbar navbar-expand-lg sticky-top p-0">
+    <a href="logged-index.php" class="navbar-brand d-flex align-items-center px-2 px-lg-5">
+        <img src="img/logo1.png" alt="cvsu-logo" style="max-width:350px; width: 100%; height: auto;" />
+    </a>
+    <button type="button" class="navbar-toggler me-4" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" style="color: white;">
+        <span class="navbar-toggler-icon"><i class="fa fa-bars" style="margin-top: 5px;"></i></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+        <div class="navbar-nav ms-auto p-4 p-lg-0">
+            <a href="logged-index.php" class="nav-item nav-link">Home</a>
+            <a href="logged-aboutus.php" class="nav-item nav-link">About</a>
+            <a href="community.php" class="nav-item nav-link active">Community</a>
+            <a href="logged-news-event.php" class="nav-item nav-link">News & Events</a>
+            <a href="logged-contactus.php" class="nav-item nav-link">Contact Us</a>
+        </div>
+        <div class="dropdown">
+            <button class="btn btn-primary px-lg-4 rounded-0" id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+            <?php
+                $profile_picture_path = 'img/user.png';
+                if (!empty($user['profile_picture'])) {
+                    $profile_picture_path = htmlspecialchars($user['profile_picture']);
+                }
+            ?>
+                <img src="<?php echo $profile_picture_path; ?>" class="card-img-top rounded-circle mx-auto mt-1" style="width: 60px; height: 60px; border: 2px solid #08582F; object-fit: cover;">
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileDropdown">
+                <li><a class="dropdown-item" href="profile.php" style="text-decoration: none; color: white;">My Profile</a></li>
+                <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#logoutModal" style="text-decoration: none; color: white;">Logout</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+<!-- Navbar End -->
+
+<!-- Logout Modal Start -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-labelledby="logoutModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="logoutModalLabel">Confirm Logout</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to logout?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <a href="index.php" class="btn btn-primary">Logout</a>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Logout Modal End -->
+
+    <div class="container mt-5 first" data-wow-delay="0.1s">
+        <div class="row">
+            <div class="col-md-3" >
+                <div class="card profile-card text-center" style="display: flex;padding: 10px; border-radius: 20px; box-shadow: 0 0 7px rgba(0, 0, 0, 0.1); border: none;">
+                    <div class="profile-img" style="display: flex;align-items: center;justify-content: center;">
+                    <?php
+        // Set default profile picture path
+        $profile_picture_path = 'img/user.png'; // Default profile picture path
+        if (!empty($user['profile_picture'])) {
+            $profile_picture_path = htmlspecialchars($user['profile_picture']);
+        }
+        ?>
+                        <img src="<?php echo $profile_picture_path; ?>" class="card-img-top rounded-circle mx-auto mt-1" style="width: 90px; height: 90px; border: 5px solid #08582F; object-fit: cover;">
+                    </div>
+                    <div class="card-body" style="padding: 0; margin-top: 10px;">
+                        <h5 class="card-title" style="margin: 0;"><?php
+// Concatenate first_name, middle_name initial, and last_name
+$full_name = htmlspecialchars($user['first_name'] . ' ' . substr($user['middle_name'], 0, 1) . '. ' . $user['last_name']);
+echo $full_name;
+?>
+</h5>
+                        <p class="card-text" style="margin: 0; "><?php echo htmlspecialchars($user['program']); ?></p>
+                        <p class="card-text" style="font-size: 14px;">Class of <?php echo htmlspecialchars($user['year_graduated']); ?></p>
+                        <p class="card-text mb-1" style="background-color: #F6F6F6; color: black; font-size: 13px; padding: 5px; border-radius: 10px;"><i class="fa fa-map-pin me-1"></i><?php echo htmlspecialchars($user['address']); ?></p>
+                    </div>
+                </div>
+                <div class="list-group mt-5">
+                    <a href="community.php" class="list-group-item list-group-item-action" style="background-color: #F6F6F6; border: none; margin-bottom: 15px; padding: 15px; border-radius: 20px; font-weight: 500;">
+                        <i class="fa fa-home me-3" style="margin-left: 10px; font-size: 18px;"></i> Community
+                    </a>
+                    <a href="alumni-directory.php" class="list-group-item list-group-item-action" style=" background-color: #F6F6F6;border: none; margin-bottom: 15px; padding: 15px; border-radius: 20px; font-weight: 500;">
+                        <i class="fa fa-users me-3" style="margin-left: 10px; font-size: 18px;"></i> Alumni Directory
+                    </a>
+                    <a href="careers.php" class="list-group-item list-group-item-action" style="background-color: #F6F6F6; border: none; margin-bottom: 15px; padding: 15px; border-radius: 20px; font-weight: 500;">
+                        <i class="fa fa-network-wired me-3" style="margin-left: 10px; font-size: 18px;"></i> Careers & Networking
+                    </a>
+                    <a href="featured.php" class="list-group-item list-group-item-action" style="box-shadow: 0 0 7px rgba(0, 0, 0, 0.1); border: none; margin-bottom: 15px; padding: 15px; border-radius: 20px; font-weight: 500;">
+                        <i class="fa fa-graduation-cap me-3" style="margin-left: 10px; font-size: 18px;"></i> Featured Alumni
+                    </a>
+                </div>
+            </div>
+            <div class="col-md-9" style="display: flex;padding: 30px; border-radius: 20px; box-shadow: 0 0 7px rgba(0, 0, 0, 0.1); border: none; background-color: white;">
+                <div class="col-md-12" style="text-align: center;">
+                <h2 class="mb-3">Welcome to Our Featured Alumni Page</h2>
+                <div style="text-align:justify">
+                    <p>Meet the heroes who once walked our halls and continue to inspire us with their extraordinary achievements. Explore the stories of alumni who have transformed challenges into triumphs, becoming beacons of hope and leaders in their fields. Their journeys embody the spirit of CvSU Imus, where heroes are nurtured and greatness is forged. </p>
+                </div>
+                <div class="row">
+  
+    <!-- Service Start -->
+
+<style>
+    
+    .box img {
+      border-radius: 5px; 
+      margin-bottom: 1px; 
+      width: 150px;
+      height: 150px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container" style="max-width: 1200px; margin: 0 auto;">
+    <div class="row" style="display: flex; flex-wrap: wrap;">
+        <?php foreach ($alumni_data as $alumnus): ?>
+        <div class="col-lg-4" style=" box-sizing: border-box; padding: 10px;">
+            <div class="box" style="background-color: white; border: 2px solid gray; padding: 20px; text-align: center; margin-bottom: 20px; border-radius: 10px; height: 500px;">
+                <img src="<?php echo htmlspecialchars($alumnus['alumni_picture_path']); ?>" alt="<?php echo htmlspecialchars($alumnus['full_name']); ?>" class="img-fluid" style="border-radius: 5px; margin-bottom: 10px; width: 100%; height: 230px;object-fit: cover">
+                <div class="name">
+                    <h5><?php echo htmlspecialchars($alumnus['full_name']); ?> </h5>
+                    <h6><?php echo htmlspecialchars($alumnus['title']); ?></h6>
+                </div>
+                <p><?php echo nl2br(htmlspecialchars($alumnus['description'])); ?></p>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+
+
+</body>
+
+    <!-- Service End -->
+
+
+    <!-- JavaScript Libraries -->
+    <script src="https://code.jquery.com/jquery-3.4.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="lib/wow/wow.min.js"></script>
+    <script src="lib/easing/easing.min.js"></script>
+    <script src="lib/waypoints/waypoints.min.js"></script>
+    <script src="lib/owlcarousel/owl.carousel.min.js"></script>
+    <script src="lib/counterup/counterup.min.js"></script>
+    <script src="lib/parallax/parallax.min.js"></script>
+    <script src="lib/isotope/isotope.pkgd.min.js"></script>
+    <script src="lib/lightbox/js/lightbox.min.js"></script>
+
+    <!-- Template Javascript -->
+    <script src="js/main.js"></script>
+</body>
+
+</html>
